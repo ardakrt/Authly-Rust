@@ -10,7 +10,7 @@
     "url": "git+https://github.com/ardakrt/Authly-Rust.git"
   },
   "overrides": {
-    "minimatch": "^11.0.8"
+    "minimatch": "^11.0.10"
   },
   "type": "module",
   "scripts": {
