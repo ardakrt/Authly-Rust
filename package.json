@@ -1,6 +1,6 @@
 {
   "name": "authapp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Cross-platform, offline desktop authenticator for Windows and Linux",
   "desktopName": "Authly",

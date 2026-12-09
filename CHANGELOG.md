@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Enforce single-instance execution (`tauri-plugin-single-instance`) and focus/restore the existing or tray-minimized Authly window instead of launching a second instance.
+- Clear active copied TOTP codes from the clipboard immediately on lock or tray quit, zeroize sensitive Rust request structs on drop, require lock checks on `parse_otp_auth_uri`, clamp `autoLockTimeout`, and restrict Unix vault directory/database permissions (`0o700`/`0o600`).
+- Remediate dependency advisories (`react-router-dom` `7.18.7`, `cross-spawn` `7.1.2`, `minimatch` `11.0.12`, and `cookie` `0.18.3`).
+
 ## 1.0.0
 
 - Migrate the desktop application backend to Tauri v2 (Rust) and configure `ardakrt/Authly-Rust` releases and update checks.
