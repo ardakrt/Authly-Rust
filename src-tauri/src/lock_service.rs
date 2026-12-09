@@ -89,7 +89,7 @@ impl LockService {
             .repository
             .get("autoLockTimeout")?
             .unwrap_or_else(|| "5".to_string());
-        let auto_lock_timeout = timeout_raw.parse::<u64>().unwrap_or(5);
+        let auto_lock_timeout = timeout_raw.parse::<u64>().unwrap_or(5).min(1440);
 
         Ok(LockStatus {
             is_pin_set,
@@ -113,7 +113,8 @@ impl LockService {
         if status.is_pin_set && !status.is_locked && status.auto_lock_timeout > 0 {
             let idle_ms = ((self.now)() - self.last_activity)
                 .max((self.system_idle_seconds)() as i64 * 1000);
-            if idle_ms >= (status.auto_lock_timeout as i64) * 60_000 {
+            let timeout_ms = (status.auto_lock_timeout as i64).saturating_mul(60_000);
+            if idle_ms >= timeout_ms {
                 return self.lock_app();
             }
         }

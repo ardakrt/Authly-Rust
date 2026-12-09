@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TotpAlgorithm {
@@ -121,6 +122,12 @@ pub struct CreateAccountRequest {
     pub group_id: Option<String>,
 }
 
+impl Drop for CreateAccountRequest {
+    fn drop(&mut self) {
+        self.secret.zeroize();
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportAccountsRequest {
@@ -145,6 +152,14 @@ pub struct UpdateAccountRequest {
     pub favorite: bool,
     #[serde(default)]
     pub group_id: Option<String>,
+}
+
+impl Drop for UpdateAccountRequest {
+    fn drop(&mut self) {
+        if let Some(ref mut secret) = self.secret {
+            secret.zeroize();
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,6 +205,12 @@ pub struct ExportBackupRequest {
     pub password: String,
 }
 
+impl Drop for ExportBackupRequest {
+    fn drop(&mut self) {
+        self.password.zeroize();
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportBackupResult {
@@ -202,6 +223,12 @@ pub struct ExportBackupResult {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportBackupRequest {
     pub password: String,
+}
+
+impl Drop for ImportBackupRequest {
+    fn drop(&mut self) {
+        self.password.zeroize();
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -229,6 +256,12 @@ pub struct BackupAccountItem {
     pub favorite: bool,
     #[serde(default)]
     pub group_id: Option<String>,
+}
+
+impl Drop for BackupAccountItem {
+    fn drop(&mut self) {
+        self.secret.zeroize();
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -314,6 +347,12 @@ pub struct VerifyPinRequest {
     pub pin: String,
 }
 
+impl Drop for VerifyPinRequest {
+    fn drop(&mut self) {
+        self.pin.zeroize();
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SetPinRequest {
@@ -321,10 +360,25 @@ pub struct SetPinRequest {
     pub current_pin: Option<String>,
 }
 
+impl Drop for SetPinRequest {
+    fn drop(&mut self) {
+        self.pin.zeroize();
+        if let Some(ref mut current) = self.current_pin {
+            current.zeroize();
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RemovePinRequest {
     pub current_pin: String,
+}
+
+impl Drop for RemovePinRequest {
+    fn drop(&mut self) {
+        self.current_pin.zeroize();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

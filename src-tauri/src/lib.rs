@@ -15,6 +15,7 @@ use std::time::Duration;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use zeroize::Zeroize;
 
 use crate::account_service::AccountService;
 use crate::backup_service::BackupService;
@@ -49,6 +50,28 @@ pub struct AppState {
     pub is_quitting: Arc<AtomicBool>,
     pub window_ready: Arc<AtomicBool>,
     pub suppress_initial_show: bool,
+    pub last_copied_totp: Arc<Mutex<Option<String>>>,
+}
+
+fn clear_clipboard_if_matches(expected: &str) {
+    if let Ok(mut cb) = arboard::Clipboard::new() {
+        if cb.get_text().ok().as_deref() == Some(expected) {
+            let _ = cb.clear();
+        }
+    }
+}
+
+fn clear_sensitive_runtime_state(
+    account_service: &AccountService,
+    last_copied_totp: &Arc<Mutex<Option<String>>>,
+) {
+    account_service.clear_vault_cache();
+    if let Ok(mut guard) = last_copied_totp.lock() {
+        if let Some(mut code) = guard.take() {
+            clear_clipboard_if_matches(&code);
+            code.zeroize();
+        }
+    }
 }
 
 fn emit_lock_status(app: &AppHandle, status: &LockStatus) {
@@ -178,6 +201,7 @@ fn parse_otp_auth_uri(
     state: State<'_, AppState>,
     request: ParseOtpAuthUriRequest,
 ) -> Result<CreateAccountRequest, String> {
+    lock_guard_check(&state.lock_service, None)?;
     state.totp_service.parse_uri(request.uri.trim())
 }
 
@@ -190,7 +214,7 @@ fn copy_totp(state: State<'_, AppState>, request: CopyTotpRequest) -> Result<(),
             .map_err(|_| "Kilit servisi kullanılamıyor.".to_string())?;
         guard.capture_session()?
     };
-    let value = state.account_service.get_totp_code(&request.account_id)?;
+    let mut value = state.account_service.get_totp_code(&request.account_id)?;
     lock_guard_check(&state.lock_service, Some(epoch))?;
 
     let mut clipboard =
@@ -199,14 +223,25 @@ fn copy_totp(state: State<'_, AppState>, request: CopyTotpRequest) -> Result<(),
         .set_text(value.code.clone())
         .map_err(|_| "Kod panoya kopyalanamadı.".to_string())?;
 
-    let expected_code = value.code;
+    if let Ok(mut guard) = state.last_copied_totp.lock() {
+        if let Some(mut prev) = guard.replace(value.code.clone()) {
+            prev.zeroize();
+        }
+    }
+
+    let mut expected_code = std::mem::take(&mut value.code);
+    let last_copied_ref = Arc::clone(&state.last_copied_totp);
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(15));
-        if let Ok(mut cb) = arboard::Clipboard::new() {
-            if cb.get_text().ok().as_deref() == Some(expected_code.as_str()) {
-                let _ = cb.clear();
+        clear_clipboard_if_matches(&expected_code);
+        if let Ok(mut guard) = last_copied_ref.lock() {
+            if guard.as_deref() == Some(expected_code.as_str()) {
+                if let Some(mut old) = guard.take() {
+                    old.zeroize();
+                }
             }
         }
+        expected_code.zeroize();
     });
     Ok(())
 }
@@ -277,7 +312,7 @@ fn get_lock_status(
         guard.get_status()?
     };
     if changed {
-        state.account_service.clear_vault_cache();
+        clear_sensitive_runtime_state(&state.account_service, &state.last_copied_totp);
         emit_lock_status(&app, &status);
     }
     Ok(status)
@@ -355,7 +390,7 @@ fn lock_app(
         }
     };
     if let Some(status) = maybe_status {
-        state.account_service.clear_vault_cache();
+        clear_sensitive_runtime_state(&state.account_service, &state.last_copied_totp);
         emit_lock_status(&app, &status);
     }
     Ok(())
@@ -379,7 +414,7 @@ fn record_activity(
         if let Ok(guard) = state.lock_service.lock() {
             if let Ok(status) = guard.snapshot() {
                 if status.is_locked {
-                    state.account_service.clear_vault_cache();
+                    clear_sensitive_runtime_state(&state.account_service, &state.last_copied_totp);
                     emit_lock_status(&app, &status);
                 }
             }
@@ -569,7 +604,21 @@ fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
-        let _ = window.set_focus();
+        #[cfg(target_os = "windows")]
+        {
+            let was_always_on_top = window.is_always_on_top().unwrap_or(false);
+            if !was_always_on_top {
+                let _ = window.set_always_on_top(true);
+            }
+            let _ = window.set_focus();
+            if !was_always_on_top {
+                let _ = window.set_always_on_top(false);
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = window.set_focus();
+        }
     }
 }
 
@@ -581,7 +630,12 @@ fn notify_app_ready(app: AppHandle, state: State<'_, AppState>) -> Result<(), St
     Ok(())
 }
 
-fn setup_tray(app: &AppHandle, is_quitting: Arc<AtomicBool>) -> Result<(), String> {
+fn setup_tray(
+    app: &AppHandle,
+    is_quitting: Arc<AtomicBool>,
+    account_service: AccountService,
+    last_copied_totp: Arc<Mutex<Option<String>>>,
+) -> Result<(), String> {
     let show_item = MenuItemBuilder::with_id("show", "Authly'yi Göster")
         .build(app)
         .map_err(|e| format!("Tepsi menü öğesi oluşturulamadı: {e}"))?;
@@ -608,6 +662,7 @@ fn setup_tray(app: &AppHandle, is_quitting: Arc<AtomicBool>) -> Result<(), Strin
             "show" => show_main_window(app_handle),
             "quit" => {
                 quit_flag.store(true, Ordering::SeqCst);
+                clear_sensitive_runtime_state(&account_service, &last_copied_totp);
                 app_handle.exit(0);
             }
             _ => {}
@@ -638,7 +693,17 @@ fn setup_tray(app: &AppHandle, is_quitting: Arc<AtomicBool>) -> Result<(), Strin
 pub fn run() {
     let is_smoke = std::env::var("AUTHAPP_SMOKE_TEST").as_deref() == Ok("1");
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if !is_smoke {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(state) = app.try_state::<AppState>() {
+                state.window_ready.store(true, Ordering::SeqCst);
+            }
+            show_main_window(app);
+        }));
+    }
+
+    builder
         .setup(move |app| {
             let (db, legacy_dir) = if is_smoke {
                 (LocalDatabase::open_in_memory()?, None)
@@ -675,6 +740,7 @@ pub fn run() {
                 !cfg!(debug_assertions),
             )));
             let is_quitting = Arc::new(AtomicBool::new(false));
+            let last_copied_totp = Arc::new(Mutex::new(None));
 
             let start_minimized = settings_service
                 .get_settings()
@@ -684,8 +750,9 @@ pub fn run() {
             let window_ready = Arc::new(AtomicBool::new(suppress_initial_show));
 
             let timer_accounts = account_service.clone();
+            let timer_clipboard = Arc::clone(&last_copied_totp);
             app.manage(AppState {
-                account_service,
+                account_service: account_service.clone(),
                 totp_service,
                 backup_service,
                 settings_service: settings_service.clone(),
@@ -694,11 +761,20 @@ pub fn run() {
                 is_quitting: Arc::clone(&is_quitting),
                 window_ready: Arc::clone(&window_ready),
                 suppress_initial_show,
+                last_copied_totp: Arc::clone(&last_copied_totp),
             });
 
-            if !is_smoke {
-                let _ = setup_tray(app.handle(), Arc::clone(&is_quitting));
-            }
+            let tray_ready = if !is_smoke {
+                setup_tray(
+                    app.handle(),
+                    Arc::clone(&is_quitting),
+                    account_service,
+                    last_copied_totp,
+                )
+                .is_ok()
+            } else {
+                false
+            };
 
             if let Some(main_window) = app.get_webview_window("main") {
                 if suppress_initial_show {
@@ -719,7 +795,8 @@ pub fn run() {
                 let settings_clone = settings_service;
                 main_window.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
-                        if !quit_flag.load(Ordering::SeqCst)
+                        if tray_ready
+                            && !quit_flag.load(Ordering::SeqCst)
                             && !is_smoke
                             && settings_clone
                                 .get_settings()
@@ -749,7 +826,7 @@ pub fn run() {
                     }
                 };
                 if let Some(status) = maybe_status {
-                    timer_accounts.clear_vault_cache();
+                    clear_sensitive_runtime_state(&timer_accounts, &timer_clipboard);
                     emit_lock_status(&app_handle, &status);
                 }
             });
