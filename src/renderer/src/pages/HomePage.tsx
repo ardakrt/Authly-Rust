@@ -32,28 +32,18 @@ function notifyAppReady(): void {
   }, 16);
 }
 
-const Countdown = memo(function Countdown({ period }: { period: number }): React.JSX.Element {
+const Countdown = memo(function Countdown({
+  period,
+  nowSec,
+}: {
+  period: number;
+  nowSec: number;
+}): React.JSX.Element {
   const { t } = useLanguage();
   const normalizedPeriod = Math.max(1, period);
-  const periodMs = normalizedPeriod * 1000;
-  const [secondsLeft, setSecondsLeft] = useState(() =>
-    Math.ceil((periodMs - (Date.now() % periodMs)) / 1000),
-  );
-  const [animationDelay] = useState(() => `-${Date.now() % periodMs}ms`);
-
-  useEffect(() => {
-    let timer = 0;
-
-    const updateSeconds = () => {
-      const currentTime = Date.now();
-      const remaining = periodMs - (currentTime % periodMs);
-      setSecondsLeft(Math.ceil(remaining / 1000));
-      timer = window.setTimeout(updateSeconds, 1000 - (currentTime % 1000) + 16);
-    };
-
-    updateSeconds();
-    return () => window.clearTimeout(timer);
-  }, [periodMs]);
+  const elapsedInPeriod = ((nowSec % normalizedPeriod) + normalizedPeriod) % normalizedPeriod;
+  const secondsLeft = normalizedPeriod - elapsedInPeriod;
+  const ratio = Math.max(0, Math.min(1, secondsLeft / normalizedPeriod));
 
   return (
     <div
@@ -64,10 +54,7 @@ const Countdown = memo(function Countdown({ period }: { period: number }): React
       aria-valuemax={normalizedPeriod}
       aria-valuenow={secondsLeft}
     >
-      <span
-        className="countdown__bar"
-        style={{ animationDuration: `${periodMs}ms`, animationDelay }}
-      />
+      <span className="countdown__bar" style={{ transform: `scaleX(${ratio})` }} />
     </div>
   );
 });
@@ -86,6 +73,7 @@ export function HomePage(): React.JSX.Element {
   const [editIssuer, setEditIssuer] = useState('');
   const [editAccountName, setEditAccountName] = useState('');
   const [editingBusy, setEditingBusy] = useState(false);
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
 
   const { t } = useLanguage();
   const location = useLocation();
@@ -130,12 +118,15 @@ export function HomePage(): React.JSX.Element {
   useEffect(() => {
     let isMounted = true;
     let lastSec = Math.floor(Date.now() / 1000);
+    let syncTimer = 0;
 
-    const codeRefreshTimer = window.setInterval(() => {
+    const syncTick = () => {
+      if (!isMounted || document.hidden) return;
       const currentTime = Date.now();
       const currentSec = Math.floor(currentTime / 1000);
 
       if (currentSec !== lastSec) {
+        setNowSec(currentSec);
         const periodRolled = hasTotpPeriodRolled(accounts, lastSec, currentSec);
         if (periodRolled || (accounts.length > 0 && codes.length === 0)) {
           void window.authapp
@@ -150,13 +141,30 @@ export function HomePage(): React.JSX.Element {
               }
             });
         }
+        lastSec = currentSec;
       }
-      lastSec = currentSec;
-    }, 1000);
+
+      const nextTickMs = Math.max(50, 1000 - (currentTime % 1000) + 16);
+      syncTimer = window.setTimeout(syncTick, nextTickMs);
+    };
+
+    const handleVisibilityChange = () => {
+      window.clearTimeout(syncTimer);
+      if (!document.hidden) {
+        syncTick();
+      }
+    };
+
+    const initialDelay = Math.max(50, 1000 - (Date.now() % 1000) + 16);
+    if (!document.hidden) {
+      syncTimer = window.setTimeout(syncTick, initialDelay);
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       isMounted = false;
-      window.clearInterval(codeRefreshTimer);
+      window.clearTimeout(syncTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [accounts, codes.length]);
 
@@ -381,10 +389,7 @@ export function HomePage(): React.JSX.Element {
                       </button>
                     </div>
 
-                    <Countdown
-                      key={`${account.id}:${value?.period ?? account.period ?? 30}`}
-                      period={value?.period ?? account.period ?? 30}
-                    />
+                    <Countdown period={value?.period ?? account.period ?? 30} nowSec={nowSec} />
                   </article>
                 );
               })}

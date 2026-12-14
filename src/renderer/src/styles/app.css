@@ -69,14 +69,14 @@ select {
   height: 3.25rem;
   padding: 0.35rem 0.75rem 0.35rem 1rem;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.035);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(14, 14, 18, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.5),
+    0 12px 28px rgba(0, 0, 0, 0.45),
     inset 0 1px 1px rgba(255, 255, 255, 0.08);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .navbar-left,
@@ -216,46 +216,39 @@ select {
 
 /* Liquid Glass Cards & Badges */
 .liquid-glass-card {
-  background: rgba(255, 255, 255, 0.035) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(1.2) !important;
-  backdrop-filter: blur(16px) saturate(1.2) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
   box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.35),
-    inset 0 1px 1px rgba(255, 255, 255, 0.06) !important;
+    0 8px 24px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
   border-radius: 1.25rem !important;
   transition:
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease !important;
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease !important;
 }
 
 .liquid-glass-card:hover {
-  background: rgba(255, 255, 255, 0.055) !important;
+  background: rgba(255, 255, 255, 0.065) !important;
   border-color: rgba(255, 255, 255, 0.16) !important;
   box-shadow:
-    0 20px 48px rgba(0, 0, 0, 0.6),
-    inset 0 1px 1px rgba(255, 255, 255, 0.1) !important;
+    0 14px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
   transform: translateY(-2px);
 }
 
 .liquid-glass-pill {
-  background: rgba(255, 255, 255, 0.05) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
   border-radius: 9999px !important;
 }
 
 .spotlight-liquid-glass {
-  background: rgba(12, 12, 16, 0.75) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
-  backdrop-filter: blur(24px) saturate(1.4) !important;
+  background: rgba(14, 14, 18, 0.96) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.7),
-    inset 0 1px 1px rgba(255, 255, 255, 0.12) !important;
+    0 20px 56px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
   border-radius: 1.25rem !important;
 }
 
@@ -414,21 +407,7 @@ select {
   border-radius: inherit;
   transform: scaleX(1);
   transform-origin: left center;
-  animation-name: countdown-shrink;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
-}
-
-@keyframes countdown-shrink {
-  from {
-    transform: scaleX(1);
-  }
-
-  to {
-    transform: scaleX(0);
-  }
+  transition: transform 140ms linear;
 }
 
 button,
@@ -728,8 +707,7 @@ button:disabled,
 }
 
 .search-dialog::backdrop {
-  background: var(--color-overlay);
-  backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.78);
 }
 
 .search-dialog[open] {
@@ -1688,9 +1666,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(7, 7, 10, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(7, 7, 10, 0.94);
   padding: 1.5rem;
 }
 
@@ -2095,9 +2071,7 @@ kbd {
   flex-direction: column;
   min-width: 9rem;
   padding: 0.35rem;
-  background: rgba(14, 14, 16, 0.96);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  background: rgba(14, 14, 16, 0.98);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0.75rem;
   box-shadow:
@@ -2155,9 +2129,7 @@ kbd {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgba(0, 0, 0, 0.75);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: rgba(0, 0, 0, 0.78);
   animation: overlay-fade-in 220ms ease both;
 }
 
