@@ -62,7 +62,7 @@ try {
         window.authapp = {
           getRuntimeInfo: async () => ({
             appName: 'Authly',
-            appVersion: '1.0.1',
+            appVersion: '1.0.2',
             platform: 'win32',
             packaged: false,
           }),
@@ -79,10 +79,10 @@ try {
           getLockStatus: async () => ({ isPinSet: true, isLocked: locked, autoLockTimeout: 5 }),
           checkUpdate: async () => ({
             hasUpdate: false,
-            currentVersion: '1.0.1',
-            latestVersion: '1.0.1',
+            currentVersion: '1.0.2',
+            latestVersion: '1.0.2',
           }),
-          getUpdateState: async () => ({ phase: 'idle', currentVersion: '1.0.1' }),
+          getUpdateState: async () => ({ phase: 'idle', currentVersion: '1.0.2' }),
           onUpdateState: () => () => {},
           copyTotp: async () => {},
           lockApp: async () => {},

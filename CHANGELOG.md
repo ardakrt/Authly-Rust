@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Eliminate excessive WebView2 GPU usage by removing nested `backdrop-filter: blur(...)` layers from repeating account cards, pills, and overlays.
+- Replace continuous 60/144 FPS `countdown-shrink` animations and per-card timers with a single shared 1-second tick in `HomePage` that pauses when the window is hidden.
+
 ## 1.0.1
 
 - Enforce single-instance execution (`tauri-plugin-single-instance`) and focus/restore the existing or tray-minimized Authly window instead of launching a second instance.
